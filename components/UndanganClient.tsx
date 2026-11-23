@@ -20,7 +20,7 @@ import {
 import { Cormorant_Garamond, Nunito } from 'next/font/google';
 
 /* -------------------------------------------------------------------------- */
-/*  DATA ACARA
+/*  DATA ACARA                                                                */
 /* -------------------------------------------------------------------------- */
 
 const EVENT = {
@@ -68,6 +68,12 @@ const RUNDOWN: ReadonlyArray<{ time: string; title: string; desc: string }> = [
   },
 ];
 
+const GALLERY: ReadonlyArray<{ src: string; caption: string }> = [
+  { src: '/galeri/foto-1.jpeg', caption: 'Silaturahmi Idul Fitri' },
+  { src: '/galeri/foto-2.jpeg', caption: 'Keluarga Besar Berkumpul' },
+  { src: '/galeri/foto-3.jpeg', caption: 'Momen Hangat Bersama' },
+  { src: '/galeri/foto-4.jpeg', caption: 'Kenangan Lebaran' },
+];
 /* -------------------------------------------------------------------------- */
 /*  TOKEN VISUAL                                                              */
 /* -------------------------------------------------------------------------- */
@@ -429,7 +435,6 @@ function Cover({
       className="fixed inset-0 z-50"
       exit={{ opacity: 0, transition: { duration: 0.3, delay: 1.25 } }}
     >
-      {/* Dua daun gerbang yang membuka ke kiri dan kanan */}
       <motion.div
         aria-hidden="true"
         className="absolute inset-y-0 left-0 w-1/2 border-r border-[#C8A45D]/60 bg-[#143628]"
@@ -441,7 +446,6 @@ function Cover({
         exit={{ x: '100%', transition: { duration: 1.2, ease: EASE } }}
       />
 
-      {/* Isi cover */}
       <motion.div
         className="absolute inset-0 flex items-center justify-center overflow-hidden px-6"
         exit={{ opacity: 0, scale: 1.04, transition: { duration: 0.5 } }}
@@ -826,6 +830,42 @@ function Rundown() {
 }
 
 /* -------------------------------------------------------------------------- */
+/*  GALERI KELUARGA                                                           */
+/* -------------------------------------------------------------------------- */
+
+function GallerySection() {
+  return (
+    <section className="relative bg-[#FDF8EE] px-6 pb-20 pt-14 lg:px-10">
+      <SectionHeading>Galeri Keluarga</SectionHeading>
+
+      <div className="mx-auto mt-10 grid max-w-md grid-cols-2 gap-3.5 sm:max-w-2xl md:gap-5">
+        {GALLERY.map((item, idx) => (
+          <Reveal
+            key={item.src}
+            from="up"
+            delay={Math.min(idx * 0.08, 0.24)}
+          >
+            <figure className="group overflow-hidden rounded-2xl border border-[#C8A45D]/50 bg-white/70 shadow-sm">
+              <div className="aspect-[4/3] w-full overflow-hidden bg-[#143628]/10">
+                <img
+                  src={item.src}
+                  alt={item.caption}
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+              </div>
+              <figcaption className="px-3 py-2.5 text-center text-xs font-medium text-[#143628] md:text-sm">
+                {item.caption}
+              </figcaption>
+            </figure>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /*  PENUTUP                                                                   */
 /* -------------------------------------------------------------------------- */
 
@@ -922,29 +962,12 @@ function MusicButton({
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 rounded-full border border-[#C8A45D]"
               animate={{ scale: [1, 1.5], opacity: [0.6, 0] }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }}
+              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeOut' }}
             />
           )}
-
-          <span
-            className="flex animate-spin motion-reduce:animate-none"
-            style={{
-              animationDuration: '7s',
-              animationPlayState: isPlaying ? 'running' : 'paused',
-            }}
-          >
-            <Music size={24} aria-hidden="true" />
-          </span>
-
-          <span
-            aria-hidden="true"
-            className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#C8A45D] text-[#143628]"
-          >
-            {isPlaying ? (
-              <Pause size={11} fill="currentColor" />
-            ) : (
-              <Play size={11} fill="currentColor" />
-            )}
+          {isPlaying ? <Pause size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
+          <span className="sr-only">
+            <Music size={14} aria-hidden="true" />
           </span>
         </motion.button>
       </div>
@@ -953,37 +976,37 @@ function MusicButton({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  KOMPONEN UTAMA                                                            */
+/*  ROOT CLIENT                                                               */
 /* -------------------------------------------------------------------------- */
 
 export default function UndanganClient() {
   const searchParams = useSearchParams();
-  const guestName =
-    (searchParams?.get('to') ?? '').trim().slice(0, 60) || EVENT.defaultGuest;
+  const rawGuest = searchParams.get('to')?.trim();
+  const guestName = rawGuest ? rawGuest : EVENT.defaultGuest;
 
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [isOpen, setIsOpen] = useState<boolean>(false);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
-  // Kunci scroll selama cover masih menutup layar
   useEffect(() => {
-    const previous = document.body.style.overflow;
-    if (!isOpen) {
-      document.body.style.overflow = 'hidden';
-    }
+    const audio = new Audio(EVENT.music);
+    audio.loop = true;
+    audioRef.current = audio;
+
     return () => {
-      document.body.style.overflow = previous;
+      audio.pause();
+      audioRef.current = null;
     };
-  }, [isOpen]);
+  }, []);
 
   const handleOpen = () => {
     setIsOpen(true);
-    window.scrollTo({ top: 0 });
-
     const audio = audioRef.current;
     if (audio) {
-      audio.volume = 0.7;
-      audio.play().catch(() => setIsPlaying(false));
+      audio
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => setIsPlaying(false));
     }
   };
 
@@ -991,38 +1014,33 @@ export default function UndanganClient() {
     const audio = audioRef.current;
     if (!audio) return;
 
-    if (audio.paused) {
-      audio.play().catch(() => setIsPlaying(false));
-    } else {
+    if (isPlaying) {
       audio.pause();
+      setIsPlaying(false);
+    } else {
+      audio
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => setIsPlaying(false));
     }
   };
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`${body.className} min-h-screen bg-[#0E2A1E] text-[#143628]`}>
-        <audio
-          ref={audioRef}
-          src={EVENT.music}
-          loop
-          preload="auto"
-          onPlay={() => setIsPlaying(true)}
-          onPause={() => setIsPlaying(false)}
-        />
-
+      <div className={`${body.className} min-h-screen bg-[#FDF8EE] text-[#143628]`}>
         <AnimatePresence>
-          {!isOpen && <Cover key="cover" guestName={guestName} onOpen={handleOpen} />}
+          {!isOpen && <Cover guestName={guestName} onOpen={handleOpen} />}
         </AnimatePresence>
 
-        <main className="relative w-full overflow-hidden bg-[#FDF8EE]">
+        <main>
           <Hero isOpen={isOpen} />
           <Greeting />
-          <div className="lg:grid lg:grid-cols-2">
-            <EventSection />
-            <Rundown />
-          </div>
-          <Closing />
+          <EventSection />
+          <Rundown />
+          <GallerySection />
         </main>
+
+        <Closing />
 
         {isOpen && <MusicButton isPlaying={isPlaying} onToggle={handleToggleMusic} />}
       </div>
