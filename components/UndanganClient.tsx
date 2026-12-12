@@ -8,8 +8,10 @@ import type { Variants } from 'framer-motion';
 import {
   ArrowUpRight,
   CalendarDays,
+  CalendarPlus,
   ChevronDown,
   Clock,
+  Download,
   Heart,
   MailOpen,
   MapPin,
@@ -17,7 +19,7 @@ import {
   Pause,
   Play,
 } from 'lucide-react';
-import { Cormorant_Garamond, Nunito } from 'next/font/google';
+import { Amiri, Cormorant_Garamond, Nunito } from 'next/font/google';
 
 /* -------------------------------------------------------------------------- */
 /*  DATA ACARA                                                                */
@@ -35,44 +37,31 @@ const EVENT = {
   defaultGuest: 'Keluarga Tercinta',
 } as const;
 
-const RUNDOWN: ReadonlyArray<{ time: string; title: string; desc: string }> = [
-  {
-    time: '07.00',
-    title: 'Kedatangan',
-    desc: 'Tamu disambut hangat, bersalaman, dan menikmati hidangan pembuka.',
-  },
-  {
-    time: '08.00',
-    title: 'Pembukaan & Tilawah',
-    desc: 'Acara dibuka dengan lantunan ayat suci Al-Qur’an.',
-  },
-  {
-    time: '08.20',
-    title: 'Sambutan Keluarga',
-    desc: 'Sambutan dari sesepuh dan perwakilan keluarga besar.',
-  },
-  {
-    time: '08.45',
-    title: 'Saling Memaafkan',
-    desc: 'Sungkeman dan bersalaman antar anggota keluarga.',
-  },
-  {
-    time: '09.30',
-    title: 'Doa & Makan Bersama',
-    desc: 'Doa bersama, dilanjutkan santap hidangan khas Lebaran.',
-  },
-  {
-    time: '10.30',
-    title: 'Foto Keluarga & Silaturahmi',
-    desc: 'Berfoto bersama dan berbincang santai hingga acara selesai.',
-  },
-];
+const QURAN_QUOTE = {
+  arabic:
+    'الَّذِينَ يُنْفِقُونَ فِي السَّرَّاءِ وَالضَّرَّاءِ وَالْكَاظِمِينَ الْغَيْظَ وَالْعَافِينَ عَنِ النَّاسِ ۗ وَاللَّهُ يُحِبُّ الْمُحْسِنِينَ',
+  translation:
+    '(Yaitu) orang-orang yang berinfak, baik di waktu lapang maupun sempit, dan orang-orang yang menahan amarahnya dan memaafkan (kesalahan) orang lain. Dan Allah mencintai orang-orang yang berbuat kebaikan.',
+  source: 'QS. Ali ‘Imran: 134',
+} as const;
+
+
+const EVENT_CONFIG = {
+  isDateConfirmed: true,
+  startDate: '2027-03-14T07:00:00+07:00',
+  endDate: '2027-03-14T13:00:00+07:00',
+  title: 'Halal bi Halal Idul Fitri — Keluarga Besar Raslan – Supeni',
+  location:
+    'Kediaman Keluarga Welly Sulis, Jl. Semeru No.18, Kudu, Kec. Kertosono, Kabupaten Nganjuk, Jawa Timur 64315',
+  description:
+    'Silaturahmi dan saling memaafkan Hari Raya Idul Fitri Keluarga Besar Raslan – Supeni.',
+} as const;
 
 const GALLERY: ReadonlyArray<{ src: string; caption: string }> = [
-  { src: '/galeri/foto-1.jpeg', caption: 'Silaturahmi Idul Fitri' },
+  { src: '/galeri/foto-4.jpeg', caption: 'Silaturahmi Idul Fitri' },
   { src: '/galeri/foto-2.jpeg', caption: 'Keluarga Besar Berkumpul' },
   { src: '/galeri/foto-3.jpeg', caption: 'Momen Hangat Bersama' },
-  { src: '/galeri/foto-4.jpeg', caption: 'Kenangan Lebaran' },
+  { src: '/galeri/foto-1.jpeg', caption: 'Kenangan Lebaran' },
 ];
 /* -------------------------------------------------------------------------- */
 /*  TOKEN VISUAL                                                              */
@@ -92,6 +81,12 @@ const display = Cormorant_Garamond({
 
 const body = Nunito({
   subsets: ['latin'],
+  display: 'swap',
+});
+
+const arabicFont = Amiri({
+  subsets: ['arabic', 'latin'],
+  weight: ['400', '700'],
   display: 'swap',
 });
 
@@ -166,26 +161,6 @@ const pinVariants: Variants = {
 const arrowVariants: Variants = {
   rest: { x: 0, y: 0 },
   hover: { x: 4, y: -4, transition: { type: 'spring', stiffness: 300, damping: 12 } },
-};
-
-const listParent: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.16, delayChildren: 0.1 } },
-};
-
-const listLine: Variants = {
-  hidden: { scaleY: 0 },
-  show: { scaleY: 1, transition: { duration: 1.4, ease: EASE } },
-};
-
-const listItem: Variants = {
-  hidden: { opacity: 0, x: 28 },
-  show: { opacity: 1, x: 0, transition: { duration: 0.7, ease: EASE } },
-};
-
-const listDot: Variants = {
-  hidden: { scale: 0 },
-  show: { scale: 1, transition: { type: 'spring', stiffness: 260, damping: 14 } },
 };
 
 /* -------------------------------------------------------------------------- */
@@ -783,48 +758,299 @@ function EventSection() {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  RUNDOWN                                                                   */
+/*  AYAT AL-QUR'AN, HITUNG MUNDUR & SIMPAN KE KALENDER                        */
 /* -------------------------------------------------------------------------- */
 
-function Rundown() {
+type CountdownState = {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  isPast: boolean;
+};
+
+function computeCountdown(targetIso: string): CountdownState {
+  const diff = new Date(targetIso).getTime() - Date.now();
+  if (Number.isNaN(diff) || diff <= 0) {
+    return { days: 0, hours: 0, minutes: 0, seconds: 0, isPast: true };
+  }
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return { days, hours, minutes, seconds, isPast: false };
+}
+
+function formatUtcStamp(isoDate: string): string {
+  const date = new Date(isoDate);
+  const pad = (n: number) => String(n).padStart(2, '0');
   return (
-    <section className="relative bg-[#F6EEDB] px-6 pb-20 pt-14 lg:px-10">
-      <SectionHeading>Susunan Acara</SectionHeading>
+    date.getUTCFullYear().toString() +
+    pad(date.getUTCMonth() + 1) +
+    pad(date.getUTCDate()) +
+    'T' +
+    pad(date.getUTCHours()) +
+    pad(date.getUTCMinutes()) +
+    pad(date.getUTCSeconds()) +
+    'Z'
+  );
+}
 
-      <motion.ol
-        variants={listParent}
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, amount: 0.25 }}
-        className="relative mx-auto mt-12 max-w-md pl-9"
-      >
-        <motion.span
-          aria-hidden="true"
-          variants={listLine}
-          className="absolute bottom-2 left-[11px] top-2 w-px origin-top bg-gradient-to-b from-[#C8A45D] to-[#C8A45D]/20"
-        />
+function buildGoogleCalendarUrl(): string {
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: EVENT_CONFIG.title,
+    dates: `${formatUtcStamp(EVENT_CONFIG.startDate)}/${formatUtcStamp(EVENT_CONFIG.endDate)}`,
+    details: EVENT_CONFIG.description,
+    location: EVENT_CONFIG.location,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
 
-        {RUNDOWN.map((item) => (
-          <motion.li
-            key={item.time}
-            variants={listItem}
-            className="relative pb-8 last:pb-0"
-          >
-            <motion.span
-              aria-hidden="true"
-              variants={listDot}
-              className="absolute -left-[31px] top-1.5 h-3 w-3 rounded-full border-2 border-[#C8A45D] bg-[#FDF8EE]"
-            />
-            <p className="text-sm font-bold text-[#8A6A25]">{item.time} WIB</p>
-            <h3
-              className={`${display.className} text-2xl font-semibold leading-tight text-[#143628]`}
+function escapeIcsText(text: string): string {
+  return text
+    .replace(/\\/g, '\\\\')
+    .replace(/\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+}
+
+function downloadIcsFile(): void {
+  const nowStamp = formatUtcStamp(new Date().toISOString());
+  const startStamp = formatUtcStamp(EVENT_CONFIG.startDate);
+  const endStamp = formatUtcStamp(EVENT_CONFIG.endDate);
+
+  const icsContent = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Keluarga Besar Raslan Supeni//Undangan Halal bi Halal//ID',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:halal-bi-halal-raslan-supeni-${startStamp}@undangan`,
+    `DTSTAMP:${nowStamp}`,
+    `DTSTART:${startStamp}`,
+    `DTEND:${endStamp}`,
+    `SUMMARY:${escapeIcsText(EVENT_CONFIG.title)}`,
+    `DESCRIPTION:${escapeIcsText(EVENT_CONFIG.description)}`,
+    `LOCATION:${escapeIcsText(EVENT_CONFIG.location)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+
+  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'halal-bi-halal-raslan-supeni.ics';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function padTwo(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function QuranAndCountdownSection() {
+  const [countdown, setCountdown] = useState<CountdownState | null>(null);
+
+  useEffect(() => {
+    if (!EVENT_CONFIG.isDateConfirmed) return;
+
+    const update = () => setCountdown(computeCountdown(EVENT_CONFIG.startDate));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const googleCalendarUrl = buildGoogleCalendarUrl();
+
+  const countdownItems: ReadonlyArray<{ label: string; value: string }> = [
+    {
+      label: 'Hari',
+      value: EVENT_CONFIG.isDateConfirmed && countdown ? padTwo(countdown.days) : '--',
+    },
+    {
+      label: 'Jam',
+      value: EVENT_CONFIG.isDateConfirmed && countdown ? padTwo(countdown.hours) : '--',
+    },
+    {
+      label: 'Menit',
+      value: EVENT_CONFIG.isDateConfirmed && countdown ? padTwo(countdown.minutes) : '--',
+    },
+    {
+      label: 'Detik',
+      value: EVENT_CONFIG.isDateConfirmed && countdown ? padTwo(countdown.seconds) : '--',
+    },
+  ];
+
+  return (
+    <section className="relative overflow-hidden bg-[#F6EEDB] px-6 pb-20 pt-16 lg:px-10">
+      <RotatingStar
+        className="absolute -left-14 top-12 opacity-20"
+        size={120}
+      />
+      <RotatingStar
+        className="absolute -right-14 bottom-16 opacity-20"
+        size={120}
+      />
+
+      {/* 1. Kutipan Ayat Suci Al-Qur'an */}
+      <div className="relative mx-auto max-w-2xl text-center">
+        <Reveal from="up">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8A6A25]">
+            Firman Allah SWT
+          </p>
+
+          <blockquote className="mt-5 rounded-3xl border border-[#C8A45D]/50 bg-[#FDF8EE]/85 px-6 py-8 shadow-sm md:px-10 md:py-10">
+            <p
+              dir="rtl"
+              lang="ar"
+              className={`${arabicFont.className} text-2xl leading-[2.2] text-[#143628] md:text-3xl md:leading-[2.25]`}
             >
-              {item.title}
-            </h3>
-            <p className="mt-1 text-sm leading-relaxed text-[#143628]/75">{item.desc}</p>
-          </motion.li>
-        ))}
-      </motion.ol>
+              {QURAN_QUOTE.arabic}
+            </p>
+
+            <p className="mt-5 text-sm italic leading-relaxed text-[#143628]/85 md:text-base">
+              &ldquo;{QURAN_QUOTE.translation}&rdquo;
+            </p>
+
+            <footer
+              className={`${display.className} mt-4 text-lg font-semibold text-[#C8A45D] md:text-xl`}
+            >
+              — {QURAN_QUOTE.source}
+            </footer>
+          </blockquote>
+        </Reveal>
+
+        <Reveal from="scale" delay={0.1}>
+          <Divider className="my-12" />
+        </Reveal>
+      </div>
+
+      {/* 2. Hitung Mundur & Simpan ke Kalender */}
+      <div className="relative mx-auto max-w-xl text-center">
+        <Reveal from="scale">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8A6A25]">
+            Menuju Hari Bahagia
+          </p>
+          <h2
+            className={`${display.className} mt-2 text-4xl font-semibold text-[#143628] md:text-5xl`}
+          >
+            Hitung Mundur Acara
+          </h2>
+        </Reveal>
+
+        {!EVENT_CONFIG.isDateConfirmed ? (
+          <Reveal from="up" delay={0.1} className="mt-8">
+            <div className="rounded-2xl border border-[#C8A45D]/60 bg-[#FDF8EE]/90 px-6 py-7 shadow-sm">
+              <p
+                className={`${display.className} text-2xl font-semibold text-[#143628] md:text-3xl`}
+              >
+                Tanggal Segera Diumumkan
+              </p>
+              <p className="mt-2 text-sm text-[#143628]/75">
+                Jadwal resmi Halal bi Halal sedang dikonfirmasi oleh keluarga besar.
+              </p>
+            </div>
+          </Reveal>
+        ) : (
+          <Reveal from="up" delay={0.1} className="mt-8">
+            <div
+              className="grid grid-cols-4 gap-2.5 sm:gap-4"
+              aria-live="off"
+              role="timer"
+            >
+              {countdownItems.map((item) => (
+                <div
+                  key={item.label}
+                  className="flex flex-col items-center justify-center rounded-2xl border border-[#C8A45D]/60 bg-[#FDF8EE]/95 px-2 py-4 shadow-sm sm:px-4 sm:py-5"
+                >
+                  <span
+                    className={`${display.className} text-3xl font-semibold leading-none tabular-nums text-[#143628] sm:text-5xl`}
+                  >
+                    {item.value}
+                  </span>
+                  <span className="mt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8A6A25] sm:text-xs">
+                    {item.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {countdown?.isPast && (
+              <p
+                className={`${display.className} mt-4 text-xl font-semibold italic text-[#8A6A25]`}
+              >
+                Hari yang dinanti telah tiba. Selamat bersilaturahmi!
+              </p>
+            )}
+          </Reveal>
+        )}
+
+        {/* Tombol Simpan ke Kalender */}
+        <Reveal from="up" delay={0.15} className="mt-8">
+          <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+            {EVENT_CONFIG.isDateConfirmed ? (
+              <>
+                <motion.a
+                  href={googleCalendarUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  className={`inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#143628] px-6 py-3.5 text-sm font-bold text-[#FDF8EE] shadow-md shadow-[#143628]/20 transition-colors hover:bg-[#1c4735] sm:w-auto ${focusRing}`}
+                >
+                  <CalendarPlus size={18} className="text-[#C8A45D]" aria-hidden="true" />
+                  Simpan ke Google Calendar
+                </motion.a>
+
+                <motion.button
+                  type="button"
+                  onClick={downloadIcsFile}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  className={`inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#C8A45D]/80 bg-[#FDF8EE] px-6 py-3.5 text-sm font-bold text-[#143628] shadow-sm transition-colors hover:bg-[#C8A45D]/15 sm:w-auto ${focusRing}`}
+                >
+                  <Download size={17} className="text-[#8A6A25]" aria-hidden="true" />
+                  Simpan (.ics / Apple)
+                </motion.button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className="inline-flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-[#143628]/40 px-6 py-3.5 text-sm font-bold text-[#FDF8EE]/80 sm:w-auto"
+                >
+                  <CalendarPlus size={18} aria-hidden="true" />
+                  Simpan ke Google Calendar
+                </button>
+
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className="inline-flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-full border border-[#C8A45D]/40 bg-[#FDF8EE]/60 px-6 py-3.5 text-sm font-bold text-[#143628]/45 sm:w-auto"
+                >
+                  <Download size={17} aria-hidden="true" />
+                  Simpan (.ics / Apple)
+                </button>
+              </>
+            )}
+          </div>
+
+          {!EVENT_CONFIG.isDateConfirmed && (
+            <p className="mt-3 text-xs italic text-[#8A6A25]">
+              Tombol pengingat kalender akan aktif setelah tanggal acara diperbarui.
+            </p>
+          )}
+        </Reveal>
+      </div>
     </section>
   );
 }
@@ -1036,7 +1262,7 @@ export default function UndanganClient() {
           <Hero isOpen={isOpen} />
           <Greeting />
           <EventSection />
-          <Rundown />
+          <QuranAndCountdownSection />
           <GallerySection />
         </main>
 
